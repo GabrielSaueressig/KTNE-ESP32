@@ -36,6 +36,8 @@ int filaModulos[MAX_MODULOS]{};
 int qtdFila{0};
 int indiceAtivo{0};
 bool moduloResolvido[MAX_MODULOS + 2]{};
+bool dicaEnviada[MAX_MODULOS + 2][MAX_MODULOS + 2]{};
+int ultimoDestinoDica[MAX_MODULOS + 2]{};
 
 unsigned long lastTick{};
 
@@ -358,12 +360,33 @@ removerModulo(int id)
 void
 encaminharDicaAleatoria(int origem, const char* conteudo)
 {
+  if (origem < 2 || origem > MAX_MODULOS + 1) return;
+
   int candidatos[MAX_MODULOS]{};
   int qtdCandidatos{0};
 
   for (int i = 0; i < qtdModulos; i++) {
-    if (modulosDisponiveis[i] != origem) {
-      candidatos[qtdCandidatos++] = modulosDisponiveis[i];
+    int id = modulosDisponiveis[i];
+    if (id != origem && !dicaEnviada[origem][id]) {
+      candidatos[qtdCandidatos++] = id;
+    }
+  }
+
+  // Se todos os outros modulos online ja receberam dica desta origem, reinicia o ciclo sem repetir o ultimo
+  if (qtdCandidatos == 0) {
+    memset(dicaEnviada[origem], 0, sizeof(dicaEnviada[origem]));
+    for (int i = 0; i < qtdModulos; i++) {
+      int id = modulosDisponiveis[i];
+      if (id != origem && id != ultimoDestinoDica[origem]) {
+        candidatos[qtdCandidatos++] = id;
+      }
+    }
+    if (qtdCandidatos == 0) {
+      for (int i = 0; i < qtdModulos; i++) {
+        if (modulosDisponiveis[i] != origem) {
+          candidatos[qtdCandidatos++] = modulosDisponiveis[i];
+        }
+      }
     }
   }
 
@@ -373,6 +396,8 @@ encaminharDicaAleatoria(int origem, const char* conteudo)
   }
 
   int destino = candidatos[random(0, qtdCandidatos)];
+  dicaEnviada[origem][destino] = true;
+  ultimoDestinoDica[origem] = destino;
 
   char topicoDestino[36];
   snprintf(topicoDestino, sizeof(topicoDestino), "jogo/modulo/%d/dica/%d", destino, origem);
@@ -395,6 +420,8 @@ changeState(GameState newState)
     qtdFila = 0;
     indiceAtivo = 0;
     memset(moduloResolvido, 0, sizeof(moduloResolvido));
+    memset(dicaEnviada, 0, sizeof(dicaEnviada));
+    memset(ultimoDestinoDica, 0, sizeof(ultimoDestinoDica));
     strcpy(bombSerial, "-----");
 
     publicarModuloAtivo(0);
@@ -411,6 +438,8 @@ changeState(GameState newState)
     acertos = 0;
     indiceAtivo = 0;
     memset(moduloResolvido, 0, sizeof(moduloResolvido));
+    memset(dicaEnviada, 0, sizeof(dicaEnviada));
+    memset(ultimoDestinoDica, 0, sizeof(ultimoDestinoDica));
     lastTick = millis();
 
     embaralharFila();
