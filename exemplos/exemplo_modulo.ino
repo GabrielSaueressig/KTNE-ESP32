@@ -153,6 +153,60 @@ void drawFinish(bool vitoria) {
 
 void drawDica() {
   switch (grupoOrigemDica) {
+    case 5: {
+      constexpr int HINT_RADAR_CX = 90;
+      constexpr int HINT_RADAR_CY = 67;
+      constexpr int HINT_RADAR_R = 60;
+      constexpr int HINT_TARGET_RADIUS = 4;
+
+      tft.fillScreen(TFT_BLACK);
+      tft.setTextColor(TFT_YELLOW, TFT_BLACK);
+      tft.drawCentreString("DICA DO RADAR G5", 120, 3, 2);
+      tft.drawCircle(HINT_RADAR_CX, HINT_RADAR_CY, HINT_RADAR_R, TFT_WHITE);
+      tft.drawLine(HINT_RADAR_CX - HINT_RADAR_R, HINT_RADAR_CY,
+                   HINT_RADAR_CX + HINT_RADAR_R, HINT_RADAR_CY, TFT_DARKGREY);
+      tft.drawLine(HINT_RADAR_CX, HINT_RADAR_CY - HINT_RADAR_R,
+                   HINT_RADAR_CX, HINT_RADAR_CY + HINT_RADAR_R, TFT_DARKGREY);
+      tft.fillCircle(HINT_RADAR_CX, HINT_RADAR_CY, 3, TFT_CYAN);
+
+      char payload[64];
+      strncpy(payload, conteudoDica, sizeof(payload) - 1);
+      payload[sizeof(payload) - 1] = '\0';
+      char* save = nullptr;
+      char* token = strtok_r(payload, "|", &save);
+      if (token == nullptr || strcmp(token, "R1") != 0) {
+        tft.setTextColor(TFT_RED, TFT_BLACK);
+        tft.drawCentreString("DICA G5 INDISPONIVEL", 120, 60, 2);
+        break;
+      }
+
+      while ((token = strtok_r(nullptr, "|", &save)) != nullptr) {
+        if (strlen(token) != 6 || token[0] < '0' || token[0] > '9' ||
+            (token[1] != 'E' && token[1] != 'A') ||
+            token[2] < '0' || token[2] > '9' || token[3] < '0' || token[3] > '9' ||
+            token[4] < '0' || token[4] > '9' || token[5] < '0' || token[5] > '9') continue;
+
+        const int xPercent = (token[2] - '0') * 10 + token[3] - '0';
+        const int yPercent = (token[4] - '0') * 10 + token[5] - '0';
+        const int x = HINT_RADAR_CX - HINT_RADAR_R + (xPercent * 2 * HINT_RADAR_R) / 99;
+        const int y = HINT_RADAR_CY - HINT_RADAR_R + (yPercent * 2 * HINT_RADAR_R) / 99;
+        if (token[1] == 'E') {
+          tft.drawCircle(x, y, HINT_TARGET_RADIUS, TFT_RED);
+          tft.drawPixel(x, y, TFT_RED);
+        } else {
+          tft.fillCircle(x, y, HINT_TARGET_RADIUS, TFT_CYAN);
+        }
+      }
+
+      tft.setTextColor(TFT_DARKGREY, TFT_BLACK);
+      tft.drawString("INIMIGO", 8, 126, 1);
+      tft.drawCircle(4, 130, 3, TFT_RED);
+      tft.setTextColor(TFT_CYAN, TFT_BLACK);
+      tft.drawString("ALIADO", 175, 126, 1);
+      tft.fillCircle(170, 130, 3, TFT_CYAN);
+      break;
+    }
+
     case 6: {
       // Estado das dicas do Labirinto (Grupo 6), mantido entre chamadas na mesma partida
       static char dicasG6[3][8];
