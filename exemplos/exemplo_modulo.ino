@@ -152,17 +152,102 @@ void drawFinish(bool vitoria) {
 }
 
 void drawDica() {
-  tft.fillScreen(TFT_BLACK);
-  tft.setTextColor(TFT_YELLOW, TFT_BLACK);
-  tft.drawCentreString("DICA RECEBIDA", 120, 10, 2);
+  switch (grupoOrigemDica) {
+    case 6: {
+      // Estado das dicas do Labirinto (Grupo 6), mantido entre chamadas na mesma partida
+      static char dicasG6[3][8];
+      static int qtdDicasG6 = 0;
+      static char serialDicasG6[8] = "";
 
-  char origem[20];
-  snprintf(origem, sizeof(origem), "De: Grupo %d", grupoOrigemDica);
-  tft.setTextColor(TFT_CYAN, TFT_BLACK);
-  tft.drawCentreString(origem, 120, 35, 2);
+      // Nova partida (serial diferente): descarta as dicas da partida anterior
+      if (strcmp(serialBomba, serialDicasG6) != 0) {
+        strncpy(serialDicasG6, serialBomba, sizeof(serialDicasG6) - 1);
+        serialDicasG6[sizeof(serialDicasG6) - 1] = '\0';
+        qtdDicasG6 = 0;
+      }
 
-  tft.setTextColor(TFT_GREEN, TFT_BLACK);
-  tft.drawCentreString(conteudoDica, 120, 75, 4);
+      // Normaliza o texto: remove espacos e converte para maiusculo (ex.: " b4\n" -> "B4")
+      char posG6[8];
+      int n = 0;
+      for (const char* p = conteudoDica; *p && n < (int)sizeof(posG6) - 1; p++) {
+        if (!isspace((unsigned char)*p)) posG6[n++] = toupper((unsigned char)*p);
+      }
+      posG6[n] = '\0';
+
+      // Verifica se a posicao ja foi recebida
+      bool repetidaG6 = false;
+      for (int i = 0; i < qtdDicasG6; i++) {
+        if (strcmp(dicasG6[i], posG6) == 0) repetidaG6 = true;
+      }
+
+      // Guarda a nova posicao se for valida, inedita e ainda houver espaco (ate 3)
+      if (n > 0 && !repetidaG6 && qtdDicasG6 < 3) {
+        strcpy(dicasG6[qtdDicasG6++], posG6);
+      }
+
+      // Cabecalho com titulo e linha separadora
+      tft.fillScreen(TFT_BLACK);
+      tft.setTextDatum(MC_DATUM);
+      tft.setTextSize(2);
+      tft.setTextColor(TFT_WHITE, TFT_BLACK);
+      tft.drawString("LABIRINTO (G6)", 120, 12);
+      tft.drawFastHLine(10, 26, 220, TFT_DARKGREY);
+
+      if (qtdDicasG6 == 0) {
+        tft.setTextSize(2);
+        tft.setTextColor(TFT_YELLOW, TFT_BLACK);
+        tft.drawString("Aguardando dica...", 120, 52);
+
+        tft.setTextSize(1);
+        tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+        tft.drawString("Se aparecer a posicao de uma bomba,", 120, 84);
+        tft.drawString("avise quem esta jogando o LABIRINTO", 120, 98);
+        tft.drawString("para a bola NAO passar por ela.", 120, 112);
+      } else {
+        // Titulo no singular ou plural conforme a quantidade
+        tft.setTextSize(2);
+        tft.setTextColor(TFT_YELLOW, TFT_BLACK);
+        tft.drawString(qtdDicasG6 == 1 ? "BOMBA EM:" : "BOMBAS EM:", 120, 40);
+
+        // Monta uma linha com as posicoes separadas por dois espacos, sem estourar o buffer
+        char linhaG6[32] = "";
+        for (int i = 0; i < qtdDicasG6; i++) {
+          if (i > 0) strncat(linhaG6, "  ", sizeof(linhaG6) - strlen(linhaG6) - 1);
+          strncat(linhaG6, dicasG6[i], sizeof(linhaG6) - strlen(linhaG6) - 1);
+        }
+
+        // Reduz o tamanho da fonte conforme aumenta a quantidade, para caber na largura da tela
+        tft.setTextSize(qtdDicasG6 == 1 ? 5 : (qtdDicasG6 == 2 ? 4 : 3));
+        tft.setTextColor(TFT_RED, TFT_BLACK);
+        tft.drawString(linhaG6, 120, 74);
+
+        // Instrucao para repassar a dica a quem joga o labirinto
+        tft.setTextSize(1);
+        tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+        tft.drawString("Avise quem esta jogando o LABIRINTO:", 120, 108);
+        tft.drawString("a bola NAO pode passar por ai!", 120, 122);
+      }
+
+      tft.setTextSize(1);
+      tft.setTextDatum(TL_DATUM);
+      break;
+    }
+
+    default: {
+      tft.fillScreen(TFT_BLACK);
+      tft.setTextColor(TFT_YELLOW, TFT_BLACK);
+      tft.drawCentreString("DICA RECEBIDA", 120, 10, 2);
+
+      char origem[20];
+      snprintf(origem, sizeof(origem), "De: Grupo %d", grupoOrigemDica);
+      tft.setTextColor(TFT_CYAN, TFT_BLACK);
+      tft.drawCentreString(origem, 120, 35, 2);
+
+      tft.setTextColor(TFT_GREEN, TFT_BLACK);
+      tft.drawCentreString(conteudoDica, 120, 75, 4);
+      break;
+    }
+  }
 }
 
 void callbackMqtt(char* topic, byte* payload, unsigned int length) {
