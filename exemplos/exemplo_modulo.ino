@@ -153,6 +153,37 @@ void drawFinish(bool vitoria) {
 
 void drawDica() {
   switch (grupoOrigemDica) {
+    case 2: {
+      // Dica do Teclado/Senha Quimica (Grupo 2): "Soma digitos: <N>",
+      // soma dos 4 digitos da senha (ajuda a conferir o palpite sem revelar digitos)
+      tft.fillScreen(TFT_BLACK);
+      tft.setTextColor(TFT_YELLOW, TFT_BLACK);
+      tft.drawCentreString("DICA DO TECLADO G2", 120, 3, 2);
+      tft.drawFastHLine(10, 22, 220, TFT_DARKGREY);
+
+      unsigned somaG2 = 0;
+      if (sscanf(conteudoDica, "Soma digitos: %u", &somaG2) != 1) {
+        // Formato inesperado: mostra o texto puro
+        tft.setTextColor(TFT_GREEN, TFT_BLACK);
+        tft.drawCentreString(conteudoDica, 120, 60, 2);
+        break;
+      }
+
+      tft.setTextColor(TFT_CYAN, TFT_BLACK);
+      tft.drawCentreString("SOMA DOS DIGITOS DA SENHA:", 120, 30, 2);
+
+      char numeroG2[8];
+      snprintf(numeroG2, sizeof(numeroG2), "%u", somaG2);
+      tft.setTextSize(2);
+      tft.setTextColor(TFT_GREEN, TFT_BLACK);
+      tft.drawCentreString(numeroG2, 120, 52, 4);
+      tft.setTextSize(1);
+
+      tft.setTextColor(TFT_LIGHTGREY, TFT_BLACK);
+      tft.drawCentreString("Avise quem esta jogando o TECLADO", 120, 115, 1);
+      break;
+    }
+
     case 5: {
       constexpr int HINT_RADAR_CX = 90;
       constexpr int HINT_RADAR_CY = 67;
