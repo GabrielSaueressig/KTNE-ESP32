@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="640" viewBox="0 0 800 640" font-family="Helvetica, Arial, sans-serif">
+  <title>Grupo 2 - Senha Química: ligação do teclado 4x4 no TTGO T-Display</title>
+  <rect width="800" height="640" fill="#ffffff"/>
+
+  <text x="40" y="30" font-size="18" font-weight="bold" fill="#212529">Grupo 2 — Senha Química: ligação do teclado 4x4</text>
+
+  <!-- ================= TTGO T-Display ================= -->
+  <rect x="40" y="60" width="220" height="480" rx="10" fill="#1d3557"/>
+  <text x="150" y="85" font-size="14" font-weight="bold" fill="#ffffff" text-anchor="middle">TTGO T-Display (ESP32)</text>
+  <rect x="70" y="100" width="120" height="200" rx="4" fill="#111111" stroke="#6c757d"/>
+  <text x="130" y="195" font-size="12" fill="#ffffff" text-anchor="middle">Display ST7789</text>
+  <text x="130" y="212" font-size="11" fill="#adb5bd" text-anchor="middle">135x240, integrado</text>
+  <rect x="125" y="526" width="50" height="14" rx="3" fill="#adb5bd"/>
+  <text x="150" y="560" font-size="12" fill="#495057" text-anchor="middle">USB-C (alimentação 5 V)</text>
+
+  <!-- Pinos usados (borda direita da placa) -->
+  <g font-size="12" font-family="monospace" fill="#ffffff" text-anchor="end">
+    <text x="250" y="334">GPIO13</text>
+    <text x="250" y="358">GPIO17</text>
+    <text x="250" y="382">GPIO21</text>
+    <text x="250" y="406">GPIO22</text>
+    <text x="250" y="430">GPIO25</text>
+    <text x="250" y="454">GPIO26</text>
+    <text x="250" y="478">GPIO27</text>
+    <text x="250" y="502">GPIO32</text>
+  </g>
+
+  <!-- ================= Teclado 4x4 ================= -->
+  <text x="430" y="52" font-size="14" font-weight="bold" fill="#212529">Teclado matricial 4x4 (membrana)</text>
+  <rect x="430" y="60" width="300" height="230" rx="8" fill="#e9ecef" stroke="#495057"/>
+  <g font-size="16" font-weight="bold" fill="#212529" text-anchor="middle">
+    <!-- linha 1 -->
+    <rect x="455" y="80" width="55" height="38" rx="5" fill="#ffffff" stroke="#868e96"/><text x="482" y="105">1</text>
+    <rect x="522" y="80" width="55" height="38" rx="5" fill="#ffffff" stroke="#868e96"/><text x="549" y="105">2</text>
+    <rect x="589" y="80" width="55" height="38" rx="5" fill="#ffffff" stroke="#868e96"/><text x="616" y="105">3</text>
+    <rect x="656" y="80" width="55" height="38" rx="5" fill="#ffe3e3" stroke="#868e96"/><text x="683" y="105">A</text>
+    <!-- linha 2 -->
+    <rect x="455" y="130" width="55" height="38" rx="5" fill="#ffffff" stroke="#868e96"/><text x="482" y="155">4</text>
+    <rect x="522" y="130" width="55" height="38" rx="5" fill="#ffffff" stroke="#868e96"/><text x="549" y="155">5</text>
+    <rect x="589" y="130" width="55" height="38" rx="5" fill="#ffffff" stroke="#868e96"/><text x="616" y="155">6</text>
+    <rect x="656" y="130" width="55" height="38" rx="5" fill="#ffe3e3" stroke="#868e96"/><text x="683" y="155">B</text>
+    <!-- linha 3 -->
+    <rect x="455" y="180" width="55" height="38" rx="5" fill="#ffffff" stroke="#868e96"/><text x="482" y="205">7</text>
+    <rect x="522" y="180" width="55" height="38" rx="5" fill="#ffffff" stroke="#868e96"/><text x="549" y="205">8</text>
+    <rect x="589" y="180" width="55" height="38" rx="5" fill="#ffffff" stroke="#868e96"/><text x="616" y="205">9</text>
+    <rect x="656" y="180" width="55" height="38" rx="5" fill="#ffe3e3" stroke="#868e96"/><text x="683" y="205">C</text>
+    <!-- linha 4 -->
+    <rect x="455" y="230" width="55" height="38" rx="5" fill="#ffe3e3" stroke="#868e96"/><text x="482" y="255">*</text>
+    <rect x="522" y="230" width="55" height="38" rx="5" fill="#ffffff" stroke="#868e96"/><text x="549" y="255">0</text>
+    <rect x="589" y="230" width="55" height="38" rx="5" fill="#ffe3e3" stroke="#868e96"/><text x="616" y="255">#</text>
+    <rect x="656" y="230" width="55" height="38" rx="5" fill="#ffe3e3" stroke="#868e96"/><text x="683" y="255">D</text>
+  </g>
+
+  <!-- Conector do teclado: pinos 1-8, da esquerda para a direita -->
+  <rect x="460" y="290" width="240" height="18" fill="#343a40"/>
+  <g font-size="11" font-weight="bold" text-anchor="middle">
+    <text x="475" y="303" fill="#ffa94d">R1</text>
+    <text x="505" y="303" fill="#ffa94d">R2</text>
+    <text x="535" y="303" fill="#ffa94d">R3</text>
+    <text x="565" y="303" fill="#ffa94d">R4</text>
+    <text x="595" y="303" fill="#74c0fc">C1</text>
+    <text x="625" y="303" fill="#74c0fc">C2</text>
+    <text x="655" y="303" fill="#74c0fc">C3</text>
+    <text x="685" y="303" fill="#74c0fc">C4</text>
+  </g>
+
+  <!-- ================= Fios ================= -->
+  <g fill="none" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M475 308 V330 H260" stroke="#e8590c"/>
+    <path d="M505 308 V354 H260" stroke="#e8590c"/>
+    <path d="M535 308 V378 H260" stroke="#e8590c"/>
+    <path d="M565 308 V402 H260" stroke="#e8590c"/>
+    <path d="M595 308 V426 H260" stroke="#1971c2"/>
+    <path d="M625 308 V450 H260" stroke="#1971c2"/>
+    <path d="M655 308 V474 H260" stroke="#1971c2"/>
+    <path d="M685 308 V498 H260" stroke="#1971c2"/>
+  </g>
+  <g fill="#ffd43b" stroke="#212529">
+    <circle cx="260" cy="330" r="4"/><circle cx="260" cy="354" r="4"/>
+    <circle cx="260" cy="378" r="4"/><circle cx="260" cy="402" r="4"/>
+    <circle cx="260" cy="426" r="4"/><circle cx="260" cy="450" r="4"/>
+    <circle cx="260" cy="474" r="4"/><circle cx="260" cy="498" r="4"/>
+  </g>
+
+  <!-- ================= Notas ================= -->
+  <g font-size="13" fill="#212529">
+    <text x="300" y="545"><tspan fill="#e8590c" font-weight="bold">■ Linhas</tspan> R1–R4: GPIO 13, 17, 21, 22 (INPUT_PULLUP interno, sem resistor)</text>
+    <text x="300" y="567"><tspan fill="#1971c2" font-weight="bold">■ Colunas</tspan> C1–C4: GPIO 25, 26, 27, 32 (varridas pela biblioteca Keypad)</text>
+    <text x="300" y="589">Conector: pinos 1–8 da esquerda para a direita, olhando a frente do teclado.</text>
+    <text x="300" y="611">Não usar: GPIO 4, 5, 16, 18, 19, 23 (display) nem 0, 2, 12, 15 (boot).</text>
+  </g>
+</svg>

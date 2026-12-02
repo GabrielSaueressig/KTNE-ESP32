@@ -19,8 +19,8 @@
  *  Os pinos usam o pull-up interno do ESP32: solto = HIGH, apertado = LOW.
  *  Não precisa de resistor externo.
  *
- *  Estilo "Genius": a sequência começa com TAMANHO_INICIAL (3) sinais e
- *  cada rodada acrescenta 1 sinal, até TAMANHO_MAXIMO (8). A cada rodada o
+ *  Estilo "Genius": a sequência começa com TAMANHO_INICIAL (2) sinais e
+ *  cada rodada acrescenta 1 sinal, até TAMANHO_MAXIMO (6). A cada rodada o
  *  piscar fica mais rápido. Completar a última rodada = módulo RESOLVIDO.
  *
  *  ---------------------------------------------------------------------------
@@ -56,7 +56,7 @@
  *                          "ERROR"  a cada botão errado ou tempo esgotado
  *                          Só é enviado na vez deste módulo (a Central
  *                          ignora eventos de quem não é o módulo ativo).
- *   jogo/modulo/3/dica     dica do sinal oculto (ver abaixo), ex.: "5o = AZUL".
+ *   jogo/modulo/3/dica     dica do sinal oculto novo (ver abaixo), ex.: "3o = AZUL".
  *                          A Central sorteia um módulo em espera e entrega
  *                          a ele em jogo/modulo/<sorteado>/dica/3.
  *                          (Com DICA_DESTINO = N vai direto para
@@ -76,7 +76,9 @@
  *   drawLobby()      antes do START: "AGUARDANDO INICIO" + módulos online
  *   drawRunning()    partida rodando e não é a nossa vez (ou já resolvemos):
  *                    SN, módulo atual, tempo, erros e progresso da bomba
- *   drawDica()       dica recebida de outro módulo, por TEMPO_DICA_MS (20 s)
+ *   drawDica()       dica recebida de outro módulo, por TEMPO_DICA_MS (20 s).
+ *                    Exceção: dicas do Grupo 5 usam a tela de radar deles,
+ *                    draw_dica_g5() (ver desenharDicaRecebida())
  *   drawFinish()     VICTORY / DEFEAT
  *  Também usamos registrarSucesso(), registrarErro() e enviarDicaAleatoria()
  *  / enviarDicaDireta() do exemplo (com a fila de reenvio deste módulo).
@@ -88,14 +90,23 @@
  *  a um módulo em espera sorteado. Esse módulo mostra a dica (drawDica) e
  *  quem está nele fala para quem está jogando.
  *
- *  Nossa dica — SINAL OCULTO: a partir da rodada RODADA_OCULTA (3), o sinal
- *  que entra na sequência nessa rodada (o 5º) não pisca: no lugar dele os
- *  quatro quadrados ficam cinza com "?". Ao começar essa rodada, a cor dele
- *  vai como dica para a Central ("5o = VERDE"; curta para caber em uma linha
- *  da drawDica). Na hora de repetir, esse passo tem TEMPO_LIMITE_OCULTO_MS
- *  (20 s) em vez de 5 s, para dar tempo de pedir a dica aos colegas. O sinal
- *  continua oculto até o fim da sequência (decore a dica!); se a sequência
- *  for refeita após um erro, sai uma dica nova.
+ *  Nossa dica — SINAIS OCULTOS: a partir da rodada RODADA_OCULTA (2), o
+ *  sinal que entra na sequência em cada rodada não pisca: no lugar dele os
+ *  quatro quadrados ficam cinza com "?". Quando a exibição chega nesse sinal
+ *  novo, a cor dele vai como dica para a Central ("3o = VERDE"; curta para
+ *  caber em uma linha da drawDica). Os ocultos das rodadas anteriores
+ *  continuam ocultos, mas sem dica nova: o jogador já recebeu e decorou.
+ *  Só piscam os TAMANHO_INICIAL (2) primeiros; o resto vem das dicas.
+ *
+ *    rodada 1 (2 sinais): pisca 1 2          sem dica
+ *    rodada 2 (3 sinais): pisca 1 2, ? 3     dica do 3º
+ *    rodada 3 (4 sinais): pisca 1 2, ? 3 4   dica só do 4º (o 3º já é sabido)
+ *    ...                                     uma dica nova por rodada
+ *    rodada 5 (6 sinais): pisca 1 2, ? 3-6   dica só do 6º
+ *
+ *  Na hora de repetir, cada sinal oculto tem TEMPO_LIMITE_OCULTO_MS (20 s)
+ *  em vez de 5 s, para dar tempo de pedir/lembrar a dica. Se a sequência for
+ *  refeita após um erro, as cores mudam e as dicas recomeçam.
  *  No modo solo não há sinal oculto (não há ninguém para receber a dica).
  *
  *  ---------------------------------------------------------------------------
@@ -147,8 +158,8 @@
 // ============================================================================
 //  CONFIGURAÇÃO DO JOGO  (altere aqui)
 // ============================================================================
-#define TAMANHO_INICIAL          3     // sinais na primeira rodada
-#define TAMANHO_MAXIMO           8     // sinais na última rodada (pode aumentar)
+#define TAMANHO_INICIAL          2     // sinais na primeira rodada (os únicos que piscam)
+#define TAMANHO_MAXIMO           6     // sinais na última rodada
 
 #define TEMPO_ACESO_INICIAL_MS   600   // quanto cada quadrado fica aceso na 1ª rodada
 #define TEMPO_ACESO_MINIMO_MS    250   // limite de velocidade nas rodadas finais
@@ -162,10 +173,11 @@
 #define VOLTAR_AO_INICIO_NO_ERRO 1     // 1 = erro volta para TAMANHO_INICIAL com sequência nova
                                        // 0 = erro repete a mesma rodada
 
-// Sinal oculto / dica (ver "SISTEMA DE DICAS" no topo)
+// Sinais ocultos / dicas (ver "SISTEMA DE DICAS" no topo)
 #define USAR_SINAL_OCULTO        1     // 0 = desliga (Genius normal, sem dica)
-#define RODADA_OCULTA            3     // primeira rodada com o sinal oculto
-#define TEMPO_LIMITE_OCULTO_MS   20000 // tempo para apertar o sinal oculto (pedir a dica)
+#define RODADA_OCULTA            2     // primeira rodada com sinal oculto; dela em diante o
+                                       // sinal novo de cada rodada fica oculto e gera dica
+#define TEMPO_LIMITE_OCULTO_MS   20000 // tempo para apertar cada sinal oculto (pedir/lembrar a dica)
 #define DICA_DESTINO             0     // 0 = a Central sorteia um módulo em espera
                                        // N = envia direto ao Grupo N
 
@@ -180,10 +192,11 @@ constexpr unsigned long TEMPO_DICA_MS = 20000;   // quanto tempo drawDica fica n
 #endif
 
 // A rodada r tem TAMANHO_INICIAL + r - 1 sinais; o sinal que entra nela tem
-// índice TAMANHO_INICIAL + r - 2. É esse que fica oculto (o jogador nunca o
-// viu, então só sabe a cor pela dica).
-#define POS_OCULTA (TAMANHO_INICIAL + RODADA_OCULTA - 2)
-#if USAR_SINAL_OCULTO && (RODADA_OCULTA < 1 || POS_OCULTA >= TAMANHO_MAXIMO)
+// índice TAMANHO_INICIAL + r - 2. A partir da RODADA_OCULTA, esse índice e
+// todos os seguintes ficam ocultos (o jogador nunca os viu piscar: só sabe
+// a cor pelas dicas). Com os valores padrão: índice 2 em diante = do 3º sinal.
+#define PRIMEIRO_OCULTO (TAMANHO_INICIAL + RODADA_OCULTA - 2)
+#if USAR_SINAL_OCULTO && (RODADA_OCULTA < 1 || PRIMEIRO_OCULTO >= TAMANHO_MAXIMO)
 #error "RODADA_OCULTA precisa ser uma das rodadas do jogo"
 #endif
 
@@ -338,7 +351,6 @@ bool     dicaPendente = false;
 
 // Dica do sinal oculto (enviada por este módulo)
 char     textoDica[48] = "";
-bool     dicaEnviada = false;         // já mandou a dica desta sequência
 
 // Dicas recebidas de outros módulos (C)
 bool     temDicaNova = false;         // (C) chegou agora: drawDica() no próximo loop
@@ -386,14 +398,20 @@ bool emJogada() {
          estado == RODADA_OK  || estado == ERRO;
 }
 
-// O sinal 'i' fica oculto nesta rodada? Só no jogo em rede: no modo solo
-// não há ninguém em espera para receber a dica.
+// O sinal 'i' da sequência fica oculto? Todos a partir do PRIMEIRO_OCULTO.
+// Só no jogo em rede: no modo solo não há ninguém para receber as dicas.
 bool sinalOculto(uint8_t i) {
 #if USAR_SINAL_OCULTO
-  return !modoSolo && i == POS_OCULTA && tamanhoAtual > POS_OCULTA;
+  return !modoSolo && i >= PRIMEIRO_OCULTO;
 #else
   return false;
 #endif
+}
+
+// O sinal 'i' é o oculto NOVO desta rodada (o último)? Só ele gera dica; os
+// ocultos anteriores o jogador já recebeu e decorou.
+bool sinalOcultoNovo(uint8_t i) {
+  return sinalOculto(i) && i == tamanhoAtual - 1;
 }
 
 // ============================================================================
@@ -751,6 +769,83 @@ void drawDica() {
 // ======================== fim das funções compartilhadas ====================
 
 // ============================================================================
+//  TELAS DE DICA PRÓPRIAS DE OUTROS GRUPOS
+//  Ficam fora do bloco acima para ele continuar igual ao exemplo. Para
+//  incluir outro grupo: cole a função dele aqui e acrescente um case em
+//  desenharDicaRecebida(). Também são em paisagem (240x135).
+// ============================================================================
+// --- Grupo 5 (radar) ---
+// draw_dica_g5() foi fornecida pelo Grupo 5 e está sem alteração. Ela espera
+// dois nomes do módulo deles, definidos aqui:
+TFT_eSPI& display = tft;           // lá o display se chama 'display'
+constexpr int TARGET_RADIUS = 4;   // raio (px) dos alvos. VALOR PROVISÓRIO: confirmar com
+                                   // o Grupo 5 (muda só o tamanho dos pontos, não a posição)
+
+// Payload: "R1|<n><E|A><xx><yy>|..."  E = inimigo, A = aliado, xx/yy = 00 a 99
+// (posição no radar). Ex.: "R1|1E2575|2A8010". Cabem 8 alvos em conteudoDica.
+void draw_dica_g5(const char* hintPayload) {
+    constexpr int HINT_RADAR_CX = 90;
+    constexpr int HINT_RADAR_CY = 67;
+    constexpr int HINT_RADAR_R = 60;
+
+    display.fillScreen(TFT_BLACK);
+    display.setTextColor(TFT_YELLOW, TFT_BLACK);
+    display.drawCentreString("DICA DO RADAR G5", 120, 3, 2);
+    display.drawCircle(HINT_RADAR_CX, HINT_RADAR_CY, HINT_RADAR_R, TFT_WHITE);
+    display.drawLine(HINT_RADAR_CX - HINT_RADAR_R, HINT_RADAR_CY,
+                     HINT_RADAR_CX + HINT_RADAR_R, HINT_RADAR_CY, TFT_DARKGREY);
+    display.drawLine(HINT_RADAR_CX, HINT_RADAR_CY - HINT_RADAR_R,
+                     HINT_RADAR_CX, HINT_RADAR_CY + HINT_RADAR_R, TFT_DARKGREY);
+    display.fillCircle(HINT_RADAR_CX, HINT_RADAR_CY, 3, TFT_CYAN);
+
+    char payload[64];
+    strncpy(payload, hintPayload, sizeof(payload) - 1);
+    payload[sizeof(payload) - 1] = '\0';
+    char* save = nullptr;
+    char* token = strtok_r(payload, "|", &save);
+    if (token == nullptr || strcmp(token, "R1") != 0) {
+        display.setTextColor(TFT_RED, TFT_BLACK);
+        display.drawCentreString("DICA G5 INDISPONIVEL", 120, 60, 2);
+        return;
+    }
+
+    while ((token = strtok_r(nullptr, "|", &save)) != nullptr) {
+        if (strlen(token) != 6 || token[0] < '0' || token[0] > '9' ||
+            (token[1] != 'E' && token[1] != 'A') ||
+            token[2] < '0' || token[2] > '9' || token[3] < '0' || token[3] > '9' ||
+            token[4] < '0' || token[4] > '9' || token[5] < '0' || token[5] > '9') continue;
+
+        const int xPercent = (token[2] - '0') * 10 + token[3] - '0';
+        const int yPercent = (token[4] - '0') * 10 + token[5] - '0';
+        const int x = HINT_RADAR_CX - HINT_RADAR_R + (xPercent * 2 * HINT_RADAR_R) / 99;
+        const int y = HINT_RADAR_CY - HINT_RADAR_R + (yPercent * 2 * HINT_RADAR_R) / 99;
+        if (token[1] == 'E') {
+            display.drawCircle(x, y, TARGET_RADIUS, TFT_RED);
+            display.drawPixel(x, y, TFT_RED);
+        } else {
+            display.fillCircle(x, y, TARGET_RADIUS, TFT_CYAN);
+        }
+    }
+
+    display.setTextColor(TFT_DARKGREY, TFT_BLACK);
+    display.drawString("INIMIGO", 8, 126, 1);
+    display.drawCircle(4, 130, 3, TFT_RED);
+    display.setTextColor(TFT_CYAN, TFT_BLACK);
+    display.drawString("ALIADO", 175, 126, 1);
+    display.fillCircle(170, 130, 3, TFT_CYAN);
+}
+// --- fim da função do Grupo 5 ---
+
+// Escolhe a tela da dica recebida conforme o grupo que a enviou. Os grupos
+// sem tela própria usam a drawDica() compartilhada.
+void desenharDicaRecebida() {
+  switch (grupoOrigemDica) {
+    case 5:  draw_dica_g5(conteudoDica); break;
+    default: drawDica();                 break;
+  }
+}
+
+// ============================================================================
 //  INTEGRAÇÃO DAS TELAS COMPARTILHADAS
 // ============================================================================
 // Passa para as telas compartilhadas (gira o display para paisagem). O
@@ -759,6 +854,9 @@ void ativarTelaCompartilhada() {
   if (!telaCompartilhada) {
     telaCompartilhada = true;
     tft.setRotation(ROTACAO_COMPARTILHADA);
+    // As telas dos outros usam drawString() contando com o alinhamento padrão
+    // (canto superior esquerdo); o nosso jogo o deixa centralizado.
+    tft.setTextDatum(TL_DATUM);
   }
   precisaDesenharTela = true;
 }
@@ -785,7 +883,7 @@ void atualizarTelaCompartilhada(uint32_t agora) {
   if (temDicaNova) {
     temDicaNova = false;
     inicioDicaMs = agora;
-    drawDica();
+    desenharDicaRecebida();      // drawDica() ou a tela própria do grupo (ex.: G5)
   }
 
   if (temDicaAtiva && (agora - inicioDicaMs >= TEMPO_DICA_MS)) {
@@ -859,13 +957,13 @@ void enviarDicaOculta() {
 #endif
 }
 
-// Dica do sinal oculto. Curta de propósito: drawDica() dos outros módulos
-// mostra o conteúdo numa linha só, em fonte grande, abaixo de "De: Grupo 3".
-void publicarDicaOculta() {
+// Dica do sinal oculto 'passo' (ex.: "4o = AZUL"). Curta de propósito:
+// drawDica() dos outros módulos mostra o conteúdo numa linha só, em fonte
+// grande, abaixo de "De: Grupo 3".
+void publicarDicaOculta(uint8_t passo) {
 #if USAR_SINAL_OCULTO
-  dicaEnviada = true;
   if (modoSolo || !falaComCentral() || !minhaVez()) return;
-  snprintf(textoDica, sizeof(textoDica), "%do = %s", POS_OCULTA + 1, NOME_COR[sequencia[POS_OCULTA]]);
+  snprintf(textoDica, sizeof(textoDica), "%do = %s", passo + 1, NOME_COR[sequencia[passo]]);
   Serial.printf("[DICA] -> Central: %s\n", textoDica);
   if (mqtt.connected()) enviarDicaOculta();
   else dicaPendente = true;
@@ -1209,8 +1307,7 @@ void novaPartida() {
   }
   gerarSequencia();
   tamanhoAtual = TAMANHO_INICIAL;
-  dicaEnviada = false;        // sequência nova = sinal oculto novo = dica nova
-  dicaPendente = false;       // a dica antiga (se não saiu) já não vale
+  dicaPendente = false;       // sequência nova: a dica antiga (se não saiu) já não vale
   desenharTelaCompleta();
   iniciarRodada();
 }
@@ -1224,23 +1321,31 @@ void iniciarRodada() {
   apagarBarra();
   mostrarMensagem("OBSERVE", l2, TFT_CYAN);
   mudarEstado(PREPARANDO);
-  // Primeira rodada com o sinal oculto: a cor dele vai como dica
-  if (sinalOculto(POS_OCULTA) && !dicaEnviada) publicarDicaOculta();
 }
 
 // Acende/apaga o sinal 'passo' da sequência. O sinal oculto não mostra a
-// cor: os 4 quadrados ficam cinza com "?" e a tela avisa que é preciso dica.
+// cor: os 4 quadrados ficam cinza com "?". No oculto novo a tela pede a dica
+// (que acabou de ser enviada); nos anteriores, lembra que ela já veio.
 void mostrarSinal(uint8_t passo, bool aceso) {
   if (PAPEL_ATUAL == 2) return;              // o Jogador não vê a sequência
   if (!sinalOculto(passo)) {
     desenharQuadrado(sequencia[passo], aceso);
   } else if (aceso) {
     desenharGradeOculta();
-    mostrarMensagem("OCULTO!", "Peca a dica!", TFT_YELLOW);
+    if (sinalOcultoNovo(passo)) mostrarMensagem("OCULTO!", "Peca a dica!", TFT_YELLOW);
+    else                        mostrarMensagem("OCULTO!", "Lembre da dica", TFT_YELLOW);
   } else {
     desenharGrade(false);
     mostrarMensagem("OBSERVE", "", TFT_CYAN);
   }
+}
+
+// Chegou a vez do sinal 'passo' na exibição. Se for o oculto novo da
+// rodada, é agora que a dica dele vai para a Central.
+void acenderSinal(uint8_t passo) {
+  if (PAPEL_ATUAL != 2) mostrarSinal(passo, true);
+  else mostrarMensagem("MEMORIZE", "Ouca o parceiro!", TFT_ORANGE);   // Jogador não vê
+  if (sinalOcultoNovo(passo)) publicarDicaOculta(passo);
 }
 
 // Tempo para o próximo toque: maior no sinal oculto (pedir a dica)
@@ -1251,7 +1356,8 @@ uint32_t limiteToque() {
 // Mensagem durante a repetição: progresso, ou o aviso do sinal oculto
 void mostrarProgressoEntrada() {
   if (sinalOculto(indiceEntrada)) {
-    mostrarMensagem("OCULTO!", "Pergunte a dica", TFT_YELLOW);
+    mostrarMensagem("OCULTO!", sinalOcultoNovo(indiceEntrada) ? "Pergunte a dica" : "Lembre da dica",
+                    TFT_YELLOW);
     return;
   }
   char l2[24] = "";
@@ -1317,12 +1423,8 @@ void atualizarJogo(uint32_t agora) {
       if (decorrido >= TEMPO_PREPARO_MS) {
         passoMostra = 0;
         sinalAceso = true;
-        if (PAPEL_ATUAL != 2) {
-          mostrarMensagem("OBSERVE", "", TFT_CYAN);
-          mostrarSinal(0, true);
-        } else {   // o Jogador não vê a sequência
-          mostrarMensagem("MEMORIZE", "Ouca o parceiro!", TFT_ORANGE);
-        }
+        if (PAPEL_ATUAL != 2) mostrarMensagem("OBSERVE", "", TFT_CYAN);
+        acenderSinal(0);
         mudarEstado(MOSTRANDO);
       }
       break;
@@ -1337,11 +1439,7 @@ void atualizarJogo(uint32_t agora) {
         if (passoMostra >= tamanhoAtual) {
           iniciarEntrada();
         } else {
-          if (PAPEL_ATUAL != 2) {
-            mostrarSinal(passoMostra, true);
-          } else {
-            mostrarMensagem("MEMORIZE", "Ouca o parceiro!", TFT_ORANGE);
-          }
+          acenderSinal(passoMostra);   // envia a dica se for o oculto novo
           sinalAceso = true;
           tEstado = agora;
         }

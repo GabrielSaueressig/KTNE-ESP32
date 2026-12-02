@@ -101,7 +101,7 @@ Existem **duas formas** de um módulo enviar uma pista:
 
 2. **Envio Aleatório (A Central escolhe o destinatário online):**
    * **Publicar em:** `jogo/modulo/<ID_ORIGEM>/dica`
-   * **Exemplo:** Grupo 5 enviando labirinto para qualquer outro grupo disponível $\to$ publica `"3;0,0;5,5"` em `jogo/modulo/5/dica`. A Central sorteia um módulo online diferente de 5 (ex: Grupo 3) e republica em `jogo/modulo/3/dica/5`.
+   * **Exemplo:** Grupo 5 enviando labirinto para qualquer outro grupo disponível $\to$ publica `"3;0,0;5,5"` em `jogo/modulo/5/dica`. A Central sorteia um módulo online diferente de 5 (ex: Grupo 3) sem repetir destinatários enquanto houver outros grupos disponíveis e republica em `jogo/modulo/3/dica/5`.
 
 #### Como o Módulo Sabe que Recebeu uma Dica
 
