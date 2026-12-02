@@ -1,153 +1,8 @@
-/*
- * ============================================================================
- *  KTNE-ESP32 — Grupo 3: SEQUÊNCIA DE SINAIS (Jogo da Memória)
- *  Gabriel Baggio, Arthur B. e Diego
- * ============================================================================
- *
- *  O display mostra 4 quadrados (2x2). Eles piscam numa sequência aleatória
- *  e o jogador repete a sequência nos 4 botões físicos, pela POSIÇÃO:
- *
- *        +-----------+-----------+
- *        | CIMA-ESQ  | CIMA-DIR  |      quadrado 0 -> botão GPIO 2
- *        |  (verde)  | (vermelho)|      quadrado 1 -> botão GPIO 32
- *        +-----------+-----------+      quadrado 2 -> botão GPIO 15
- *        | BAIXO-ESQ | BAIXO-DIR |      quadrado 3 -> botão GPIO 33
- *        | (amarelo) |  (azul)   |
- *        +-----------+-----------+
- *
- *  LIGAÇÃO: cada botão tem um lado no GND (pino "G") e o outro no GPIO.
- *  Os pinos usam o pull-up interno do ESP32: solto = HIGH, apertado = LOW.
- *  Não precisa de resistor externo.
- *
- *  Estilo "Genius": a sequência começa com TAMANHO_INICIAL (2) sinais e
- *  cada rodada acrescenta 1 sinal, até TAMANHO_MAXIMO (6). A cada rodada o
- *  piscar fica mais rápido. Completar a última rodada = módulo RESOLVIDO.
- *
- *  ---------------------------------------------------------------------------
- *  BIBLIOTECAS (Arduino IDE > Gerenciador de Bibliotecas)
- *   - TFT_eSPI (Bodmer)   -> em User_Setup_Select.h, comente o
- *                            "#include <User_Setup.h>" e descomente
- *                            "#include <User_Setups/Setup25_TTGO_T_Display.h>"
- *   - PubSubClient (Nick O'Leary)
- *  Placa: "ESP32 Dev Module" (ou "TTGO T1"), pacote esp32 da Espressif.
- *
- *  ---------------------------------------------------------------------------
- *  PROTOCOLO MQTT (RFC 001 do Grupo 1 — texto puro, sem JSON)
- *  https://github.com/GroosL/KTNE-ESP32
- *
- *  Assina:
- *   jogo/estado            START | RESET | VICTORY | DEFEAT     (retain)
- *   jogo/serial            ex.: "B4-92" ou "-----"             (retain)
- *   jogo/modulo/ativo      grupo da vez, ex.: "2", "3"; "0" = nenhum (retain)
- *   jogo/tempo             segundos restantes, ex.: "299"       (opcional, 1 Hz)
- *   jogo/erros             strikes da bomba, "0" a "3"           (retain)
- *   jogo/acertos           módulos já resolvidos                (retain)
- *   jogo/total             total de módulos na partida          (retain)
- *   jogo/modulos           IDs online, ex.: "2 3 4" ou "0"      (retain)
- *   jogo/modulo/3/dica/+   dicas de outros módulos; o último nível do
- *                          tópico é o grupo que enviou. Aparecem por
- *                          TEMPO_DICA_MS na tela compartilhada drawDica().
- *
- *  Publica:
- *   jogo/modulo/3/status   "ONLINE" ao conectar (retain). "OFFLINE" fica
- *                          registrado como Last Will (retain): se o ESP cair,
- *                          o broker avisa a Central, que tira o módulo da fila.
- *   jogo/modulo/3/evento   "SOLVED" ao vencer a última rodada
- *                          "ERROR"  a cada botão errado ou tempo esgotado
- *                          Só é enviado na vez deste módulo (a Central
- *                          ignora eventos de quem não é o módulo ativo).
- *   jogo/modulo/3/dica     dica do sinal oculto novo (ver abaixo), ex.: "3o = AZUL".
- *                          A Central sorteia um módulo em espera e entrega
- *                          a ele em jogo/modulo/<sorteado>/dica/3.
- *                          (Com DICA_DESTINO = N vai direto para
- *                          jogo/modulo/N/dica/3.)
- *
- *  TURNOS: a Central sorteia a ordem dos módulos a cada partida e libera um
- *  por vez. Depois do START o módulo fica na tela compartilhada até
- *  jogo/modulo/ativo ser "3"; só então a sequência começa. Se a vez passar
- *  para outro grupo no meio do desafio, ele é bloqueado.
- *
- *  ---------------------------------------------------------------------------
- *  TELAS COMPARTILHADAS (iguais em todos os módulos)
- *  Copiadas de exemplos/exemplo_modulo.ino do repositório, sem alteração,
- *  na seção "FUNÇÕES COMPARTILHADAS". Elas foram desenhadas em PAISAGEM
- *  (240x135); nosso jogo é em RETRATO (grade 2x2), então o display gira:
- *  ROTACAO_COMPARTILHADA nas telas compartilhadas, ROTACAO_DISPLAY no jogo.
- *   drawLobby()      antes do START: "AGUARDANDO INICIO" + módulos online
- *   drawRunning()    partida rodando e não é a nossa vez (ou já resolvemos):
- *                    SN, módulo atual, tempo, erros e progresso da bomba
- *   drawDica()       dica recebida de outro módulo, por TEMPO_DICA_MS (20 s).
- *                    Exceção: dicas do Grupo 5 usam a tela de radar deles,
- *                    draw_dica_g5() (ver desenharDicaRecebida())
- *   drawFinish()     VICTORY / DEFEAT
- *  Também usamos registrarSucesso(), registrarErro() e enviarDicaAleatoria()
- *  / enviarDicaDireta() do exemplo (com a fila de reenvio deste módulo).
- *
- *  ---------------------------------------------------------------------------
- *  SISTEMA DE DICAS
- *  Só um módulo joga por vez; os outros ficam em espera (drawRunning). O
- *  módulo que está jogando cria uma dica e manda para a Central, que entrega
- *  a um módulo em espera sorteado. Esse módulo mostra a dica (drawDica) e
- *  quem está nele fala para quem está jogando.
- *
- *  Nossa dica — SINAIS OCULTOS: a partir da rodada RODADA_OCULTA (2), o
- *  sinal que entra na sequência em cada rodada não pisca: no lugar dele os
- *  quatro quadrados ficam cinza com "?". Quando a exibição chega nesse sinal
- *  novo, a cor dele vai como dica para a Central ("3o = VERDE"; curta para
- *  caber em uma linha da drawDica). Os ocultos das rodadas anteriores
- *  continuam ocultos, mas sem dica nova: o jogador já recebeu e decorou.
- *  Só piscam os TAMANHO_INICIAL (2) primeiros; o resto vem das dicas.
- *
- *    rodada 1 (2 sinais): pisca 1 2          sem dica
- *    rodada 2 (3 sinais): pisca 1 2, ? 3     dica do 3º
- *    rodada 3 (4 sinais): pisca 1 2, ? 3 4   dica só do 4º (o 3º já é sabido)
- *    ...                                     uma dica nova por rodada
- *    rodada 5 (6 sinais): pisca 1 2, ? 3-6   dica só do 6º
- *
- *  Na hora de repetir, cada sinal oculto tem TEMPO_LIMITE_OCULTO_MS (20 s)
- *  em vez de 5 s, para dar tempo de pedir/lembrar a dica. Se a sequência for
- *  refeita após um erro, as cores mudam e as dicas recomeçam.
- *  No modo solo não há sinal oculto (não há ninguém para receber a dica).
- *
- *  ---------------------------------------------------------------------------
- *  ESTADOS DO MÓDULO
- *   CONECTANDO          tentando WiFi/broker (até TIMEOUT_WIFI_MS)
- *   AGUARDANDO_CENTRAL  online, esperando START da Central (drawLobby)
- *   AGUARDANDO_VEZ      partida rodando, esperando a vez (drawRunning)
- *                       (ou sem rede: desafio pausado até reconectar)
- *   AGUARDANDO_SOLO     sem Central: aperte um botão para jogar
- *   PREPARANDO          "OBSERVE" antes de cada sequência
- *   MOSTRANDO           quadrados piscando (botões ignorados)
- *   ENTRADA             jogador repete a sequência
- *   RODADA_OK           acertou a rodada, vai para a próxima
- *   ERRO                errou/estourou o tempo: ERROR + bloqueio temporário
- *   RESOLVIDO           venceu a última rodada: SOLVED; depois de
- *                       TEMPO_RESOLVIDO_MS mostra drawRunning
- *   VITORIA / DERROTA   ordem da Central: módulo travado (drawFinish)
- *
- *  QUEDA DE REDE: se a conexão cair durante a vez do módulo, o desafio pausa
- *  (a Central não receberia o resultado) e recomeça quando a rede voltar,
- *  se ainda for a vez dele. Eventos que não puderam ser enviados ficam
- *  guardados e saem na reconexão.
- *
- *  MODO STANDALONE: se não houver WiFi/broker, ou se nenhuma mensagem de
- *  jogo/estado chegar em TIMEOUT_CENTRAL_MS, o módulo joga sozinho. Nas telas
- *  de espera (e em AGUARDANDO_VEZ sem rede), SEGURAR qualquer botão por 2 s
- *  também força o modo solo. No modo solo, um START da Central traz o
- *  módulo de volta ao jogo em rede.
- * ============================================================================
- */
+// KTNE-ESP32 — Grupo 3: Sequência de Sinais (Genius)
+// Documentação (circuito, estados do módulo e mensagens MQTT): README.md
 
- // ============================================================================
-//  PAPEL DESTE DISPOSITIVO (Co-op a 2 dispositivos)
-// ============================================================================
-// 0 = COMPLETO   (Joga e vê no mesmo aparelho - Padrão original)
-// 1 = OBSERVADOR (Apenas vê as cores piscando, botões físicos desativados)
-// 2 = JOGADOR    (Só aperta os botões; não vê a sequência)
-// 3 = LOOPBACK   (Testa a comunicação cooperativa no próprio ESP via MQTT)
-// Só um aparelho representa o módulo 3 perante a Central (status/LWT,
-// eventos e pistas): todos os papéis menos o JOGADOR. Assim, desligar o
-// JOGADOR não faz o broker anunciar o módulo como OFFLINE.
+// Papel desta placa: 0 = completo, 1 = observador, 2 = jogador, 3 = loopback
+// (co-op com duas placas, ver README.md). No modo solo, qualquer papel joga como 0.
 #define PAPEL_ATUAL 3 // <-- Mudar isso ao upar para cada ESP
 
 #include <WiFi.h>
@@ -173,7 +28,7 @@
 #define VOLTAR_AO_INICIO_NO_ERRO 1     // 1 = erro volta para TAMANHO_INICIAL com sequência nova
                                        // 0 = erro repete a mesma rodada
 
-// Sinais ocultos / dicas (ver "SISTEMA DE DICAS" no topo)
+// Sinais ocultos / dicas (ver "Sinais ocultos e a nossa dica" no README.md)
 #define USAR_SINAL_OCULTO        1     // 0 = desliga (Genius normal, sem dica)
 #define RODADA_OCULTA            2     // primeira rodada com sinal oculto; dela em diante o
                                        // sinal novo de cada rodada fica oculto e gera dica
@@ -216,7 +71,7 @@ constexpr unsigned long TEMPO_DICA_MS = 20000;   // quanto tempo drawDica fica n
 #define BOTAO_ATIVO_EM_HIGH  0
 
 #define DEBOUNCE_MS          30
-#define TEMPO_SEGURAR_SOLO_MS 2000  // segurar botão nas telas de espera -> modo solo
+#define TEMPO_SEGURAR_SOLO_MS 5000  // segurar qualquer botão, em qualquer tela -> modo solo
 
 #define ROTACAO_DISPLAY      0      // nosso jogo: 0 = retrato. De cabeça para baixo? use 2
 #define ROTACAO_COMPARTILHADA 1     // telas compartilhadas: 1 = paisagem, como no exemplo.
@@ -244,6 +99,7 @@ const int   MQTT_PORT     = 1883;
 #define TIMEOUT_WIFI_MS        10000  // espera pelo WiFi ao ligar
 #define TIMEOUT_CENTRAL_MS     5000   // espera por jogo/estado antes de ir para solo
 #define INTERVALO_RECONEXAO_MS 5000   // entre tentativas de reconectar ao broker
+#define INTERVALO_RECONEXAO_SOLO_MS 30000  // idem, com alguém jogando no modo solo
 
 #define TOPICO_ESTADO         "jogo/estado"
 #define TOPICO_SERIAL         "jogo/serial"
@@ -302,8 +158,10 @@ struct Botao {
   bool     leitura;    // última leitura bruta
   uint32_t tMudanca;   // quando a leitura bruta mudou
   uint32_t tPress;     // quando o botão foi apertado (estado estável)
+  bool     soloUsado;  // esta segurada já valeu para o modo solo (zera ao soltar)
 };
 Botao botoes[4];
+uint32_t tUltimoAperto = 0;   // último aperto de qualquer botão (0 = nenhum ainda)
 bool pressionou[4];    // borda de descida (apertou) neste ciclo
 bool soltou[4];        // borda de subida (soltou) neste ciclo
 
@@ -392,6 +250,11 @@ bool minhaVez() { return !modoSolo && partidaEmAndamento() && moduloAtivo == MOD
 // Este aparelho fala com a Central em nome do módulo? (no co-op, o Jogador não)
 bool falaComCentral() { return PAPEL_ATUAL != 2; }
 
+// Papel que vale agora. No modo solo não há parceiro nem rede: qualquer placa
+// joga como COMPLETO (mostra toda a sequência e lê os próprios botões).
+// Online é sempre o PAPEL_ATUAL.
+int papel() { return modoSolo ? 0 : PAPEL_ATUAL; }
+
 // O desafio está em andamento (sequência sendo mostrada ou repetida)
 bool emJogada() {
   return estado == PREPARANDO || estado == MOSTRANDO || estado == ENTRADA ||
@@ -435,7 +298,7 @@ void configurarBotoes() {
   uint32_t agora = millis();
   for (uint8_t i = 0; i < 4; i++) {
     bool l = lerPino(i);
-    botoes[i] = { l, l, agora, agora };
+    botoes[i] = { l, l, agora, agora, false };
   }
 }
 
@@ -452,15 +315,15 @@ void atualizarBotoes() {
       b.tMudanca = agora;
     } else if (l != b.estavel && agora - b.tMudanca >= DEBOUNCE_MS) {
       b.estavel = l;
-      if (l) { pressionou[i] = true; b.tPress = agora; }
-      else   { soltou[i] = true; }
+      if (l) { pressionou[i] = true; b.tPress = agora; tUltimoAperto = agora; }
+      else   { soltou[i] = true; b.soloUsado = false; }
     }
   }
 }
 
 int primeiroPressionado() {
   // Se for Observador, o único controle que vale é o que vem do Jogador via rede
-  if (PAPEL_ATUAL == 1 || PAPEL_ATUAL == 3) {
+  if (papel() == 1 || papel() == 3) {
     int b = botaoRemoto;
     botaoRemoto = -1;
     return b;
@@ -470,10 +333,27 @@ int primeiroPressionado() {
   return -1;
 }
 
-bool algumSeguradoPor(uint32_t ms) {
+// Algum botão completou TEMPO_SEGURAR_SOLO_MS segurado? Cada segurada vale uma
+// vez só: para valer de novo é preciso soltar. Assim um botão preso (ou ainda
+// segurado) não joga o módulo de volta para o solo logo depois de um START.
+// 'leitura' confirma que ele continua apertado neste instante.
+bool completouSegurada() {
   uint32_t agora = millis();
+  for (uint8_t i = 0; i < 4; i++) {
+    Botao& b = botoes[i];
+    if (b.estavel && b.leitura && !b.soloUsado && agora - b.tPress >= TEMPO_SEGURAR_SOLO_MS) {
+      b.soloUsado = true;
+      return true;
+    }
+  }
+  return false;
+}
+
+// Tem alguém no meio de uma segurada (que ainda pode virar modo solo)? Lê o
+// pino direto, sem esperar o debounce, para pegar um aperto que acabou de começar.
+bool seguradaEmAndamento() {
   for (uint8_t i = 0; i < 4; i++)
-    if (botoes[i].estavel && agora - botoes[i].tPress >= ms) return true;
+    if (lerPino(i) && !botoes[i].soloUsado) return true;
   return false;
 }
 
@@ -991,9 +871,20 @@ void entrarAguardandoCentral() {
 void entrarModoSolo() {
   modoSolo = true;
   aguardandoDeteccao = false;
+  botaoRemoto = -1;            // descarta um toque do co-op que tenha sobrado
   mudarEstado(AGUARDANDO_SOLO);
   desenharTelaCompleta();
   mostrarMensagem("MODO SOLO", "Aperte um botao", TFT_ORANGE);
+}
+
+// Segurar qualquer botão por TEMPO_SEGURAR_SOLO_MS entra no modo solo, em
+// qualquer tela. No próprio modo solo não faz nada. Retorna true se entrou.
+bool verificarSeguradaSolo() {
+  if (!completouSegurada() || modoSolo) return false;
+  Serial.println("[JOGO] Botao segurado -> modo solo");
+  tUltimoAperto = millis();
+  entrarModoSolo();
+  return true;
 }
 
 // VICTORY / DEFEAT: tela compartilhada drawFinish()
@@ -1057,8 +948,10 @@ void tratarEstadoCentral(const char* msg) {
   centralDetectada = true;
   aguardandoDeteccao = false;
 
-  // No modo solo, só um START (partida ativa) traz o módulo de volta à rede
-  if (eraSolo && strcmp(msg, "START") != 0) {
+  // No modo solo, só o START de uma partida nova traz o módulo de volta à
+  // rede. O START retido da partida que ele deixou (reenviado pelo broker a
+  // cada reconexão) não conta: tiraria do solo quem escolheu jogar sozinho.
+  if (eraSolo && (strcmp(msg, "START") != 0 || mesmaPartida)) {
     Serial.printf("[JOGO] Modo solo: ignorando '%s'\n", msg);
     return;
   }
@@ -1179,14 +1072,14 @@ void callbackMqtt(char* topic, byte* payload, unsigned int length) {
     processarDica(origem, msg);
   } else if (strcmp(topic, TOPICO_SYNC_SEQ) == 0) {
     // Se for o Jogador, recebe a sequência mestre gerada pelo Observador
-    if (PAPEL_ATUAL == 2 && strlen(msg) >= TAMANHO_MAXIMO) {
+    if (papel() == 2 && strlen(msg) >= TAMANHO_MAXIMO) {
       for (int i = 0; i < TAMANHO_MAXIMO; i++) sequencia[i] = (msg[i] - '0') & 3;
       tamanhoAtual = TAMANHO_INICIAL;
       iniciarRodada();
     }
   } else if (strcmp(topic, TOPICO_SYNC_BOTAO) == 0) {
     // Se for o Observador, registra que o Jogador remoto apertou um botão
-    if (PAPEL_ATUAL == 1 || PAPEL_ATUAL == 3) {
+    if (papel() == 1 || papel() == 3) {
       botaoRemoto = atoi(msg);
     }
   }  
@@ -1227,6 +1120,18 @@ bool conectarMqtt() {
   return true;
 }
 
+// Já pode tentar reconectar? A tentativa trava o loop() por alguns segundos, e
+// os botões não são lidos nesse tempo. Por isso espera quem está segurando um
+// botão (no máximo TEMPO_SEGURAR_SOLO_MS) e, com alguém jogando no modo solo,
+// tenta bem menos. Sem ninguém mexendo, o intervalo é o normal.
+bool podeReconectar(uint32_t agora) {
+  if (seguradaEmAndamento()) return false;
+  if (modoSolo && tUltimoAperto != 0)
+    return agora - tUltimoAperto    >= INTERVALO_RECONEXAO_SOLO_MS &&
+           agora - tUltimaTentativa >= INTERVALO_RECONEXAO_SOLO_MS;
+  return agora - tUltimaTentativa >= INTERVALO_RECONEXAO_MS;
+}
+
 // Mantém a conexão sem travar o jogo: nunca tenta reconectar durante uma
 // jogada, pois a tentativa pode bloquear por alguns segundos. (No jogo em
 // rede isso não ocorre: a queda pausa o desafio; só o modo solo joga offline.)
@@ -1250,8 +1155,7 @@ void gerenciarRede(uint32_t agora) {
   if (conectado) {
     mqtt.loop();
     if (!modoSolo) enviarPendentes();
-  } else if (WiFi.status() == WL_CONNECTED && !emJogada() &&
-             agora - tUltimaTentativa >= INTERVALO_RECONEXAO_MS) {
+  } else if (WiFi.status() == WL_CONNECTED && !emJogada() && podeReconectar(agora)) {
     tUltimaTentativa = agora;
     conectarMqtt();
   }
@@ -1274,7 +1178,7 @@ void mudarEstado(Estado novo) {
 }
 
 void gerarSequencia() {
-  if (PAPEL_ATUAL == 2) return; // O Jogador recebe via MQTT, não gera.
+  if (papel() == 2) return; // O Jogador recebe via MQTT, não gera.
 
   char seqString[TAMANHO_MAXIMO + 1];
   for (uint8_t i = 0; i < TAMANHO_MAXIMO; i++) {
@@ -1299,7 +1203,7 @@ uint32_t tempoAceso() {
 }
 
 void novaPartida() {
-  if (PAPEL_ATUAL == 2) {
+  if (papel() == 2) {
     // Só avança quando receber a msg MQTT com a sequência. Muda de estado
     // para não ser chamada de novo a cada loop (ex.: no fim do ERRO).
     entrarAguardandoVez();
@@ -1327,7 +1231,7 @@ void iniciarRodada() {
 // cor: os 4 quadrados ficam cinza com "?". No oculto novo a tela pede a dica
 // (que acabou de ser enviada); nos anteriores, lembra que ela já veio.
 void mostrarSinal(uint8_t passo, bool aceso) {
-  if (PAPEL_ATUAL == 2) return;              // o Jogador não vê a sequência
+  if (papel() == 2) return;              // o Jogador não vê a sequência
   if (!sinalOculto(passo)) {
     desenharQuadrado(sequencia[passo], aceso);
   } else if (aceso) {
@@ -1343,7 +1247,7 @@ void mostrarSinal(uint8_t passo, bool aceso) {
 // Chegou a vez do sinal 'passo' na exibição. Se for o oculto novo da
 // rodada, é agora que a dica dele vai para a Central.
 void acenderSinal(uint8_t passo) {
-  if (PAPEL_ATUAL != 2) mostrarSinal(passo, true);
+  if (papel() != 2) mostrarSinal(passo, true);
   else mostrarMensagem("MEMORIZE", "Ouca o parceiro!", TFT_ORANGE);   // Jogador não vê
   if (sinalOcultoNovo(passo)) publicarDicaOculta(passo);
 }
@@ -1361,7 +1265,7 @@ void mostrarProgressoEntrada() {
     return;
   }
   char l2[24] = "";
-  if (PAPEL_ATUAL != 2) snprintf(l2, sizeof(l2), "%d de %d", indiceEntrada, tamanhoAtual);
+  if (papel() != 2) snprintf(l2, sizeof(l2), "%d de %d", indiceEntrada, tamanhoAtual);
   mostrarMensagem("SUA VEZ", l2, TFT_WHITE);
 }
 
@@ -1397,22 +1301,12 @@ void atualizarJogo(uint32_t agora) {
     case CONECTANDO:
       break;
 
-    // Telas de espera da Central: segurar um botão força o modo solo
+    // Esperando a Central (segurar um botão para ir ao modo solo vale em
+    // qualquer estado: ver verificarSeguradaSolo(), chamada no loop())
     case AGUARDANDO_CENTRAL:
+    case AGUARDANDO_VEZ:
     case VITORIA:
     case DERROTA:
-      if (algumSeguradoPor(TEMPO_SEGURAR_SOLO_MS)) {
-        Serial.println("[JOGO] Botao segurado -> modo solo");
-        entrarModoSolo();
-      }
-      break;
-
-    // Esperando a vez: sem rede, segurar um botão também permite jogar sozinho
-    case AGUARDANDO_VEZ:
-      if (!mqtt.connected() && algumSeguradoPor(TEMPO_SEGURAR_SOLO_MS)) {
-        Serial.println("[JOGO] Botao segurado sem rede -> modo solo");
-        entrarModoSolo();
-      }
       break;
 
     case AGUARDANDO_SOLO:
@@ -1423,7 +1317,7 @@ void atualizarJogo(uint32_t agora) {
       if (decorrido >= TEMPO_PREPARO_MS) {
         passoMostra = 0;
         sinalAceso = true;
-        if (PAPEL_ATUAL != 2) mostrarMensagem("OBSERVE", "", TFT_CYAN);
+        if (papel() != 2) mostrarMensagem("OBSERVE", "", TFT_CYAN);
         acenderSinal(0);
         mudarEstado(MOSTRANDO);
       }
@@ -1448,14 +1342,14 @@ void atualizarJogo(uint32_t agora) {
 
     case ENTRADA: {
       // 1. LER FÍSICO E TRANSMITIR (Apenas o Jogador e o Loopback publicam)
-      if (PAPEL_ATUAL == 2 || PAPEL_ATUAL == 3) {
+      if (papel() == 2 || papel() == 3) {
          for (uint8_t i = 0; i < 4; i++) {
             if (pressionou[i]) {
                if (mqtt.connected()) {
                   char msgB[4];
                   snprintf(msgB, sizeof(msgB), "%d", i);
                   mqtt.publish(TOPICO_SYNC_BOTAO, msgB);
-               } else if (PAPEL_ATUAL == 3) {
+               } else if (papel() == 3) {
                   botaoRemoto = i; // Offline loopback bypass
                }
             }
@@ -1466,7 +1360,7 @@ void atualizarJogo(uint32_t agora) {
       int b = primeiroPressionado(); 
 
       // 3. FEEDBACK VISUAL (Apaga automático no Observador/Loopback)
-      if (PAPEL_ATUAL == 1 || PAPEL_ATUAL == 3) {
+      if (papel() == 1 || papel() == 3) {
          static uint32_t tApagaRemoto = 0;
          if (b >= 0) tApagaRemoto = agora; // Usa a variável capturada!
          if (tApagaRemoto > 0 && agora - tApagaRemoto > 250) {
@@ -1479,7 +1373,7 @@ void atualizarJogo(uint32_t agora) {
 
       // 4. PROCESSAR A JOGADA
       if (b >= 0) {
-        if (PAPEL_ATUAL != 2) desenharQuadrado(b, true); 
+        if (papel() != 2) desenharQuadrado(b, true); 
         
         if (b == sequencia[indiceEntrada]) {
           indiceEntrada++;
@@ -1607,7 +1501,11 @@ void setup() {
   WiFi.setAutoReconnect(true);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   uint32_t inicio = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - inicio < TIMEOUT_WIFI_MS) delay(200);
+  while (WiFi.status() != WL_CONNECTED && millis() - inicio < TIMEOUT_WIFI_MS) {
+    delay(10);
+    atualizarBotoes();
+    if (verificarSeguradaSolo()) return;   // o WiFi segue conectando em segundo plano
+  }
 
   if (WiFi.status() == WL_CONNECTED) {
     Serial.printf("[WIFI] Conectado, IP %s\n", WiFi.localIP().toString().c_str());
@@ -1631,6 +1529,7 @@ void loop() {
   uint32_t agora = millis();
   gerenciarRede(agora);
   atualizarBotoes();
+  verificarSeguradaSolo();       // segurar um botão -> modo solo, em qualquer estado
   atualizarJogo(agora);
   atualizarTelaCompartilhada(agora);
   if (cabecalhoSujo && !telaCompartilhada) desenharCabecalho();   // só na tela do jogo
