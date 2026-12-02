@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="680" viewBox="0 0 820 680" font-family="Helvetica, Arial, sans-serif">
+  <title>Grupo 3 - Sequência de Sinais: ligação dos 4 botões no TTGO T-Display</title>
+  <rect width="820" height="680" fill="#ffffff"/>
+
+  <text x="40" y="34" font-size="18" font-weight="bold" fill="#212529">Grupo 3 — Sequência de Sinais: ligação dos 4 botões</text>
+  <text x="40" y="56" font-size="13" fill="#495057">Cada botão liga um GPIO ao GND. Pull-up interno do ESP32: solto = HIGH, apertado = LOW.</text>
+
+  <!-- ================= TTGO T-Display ================= -->
+  <rect x="40" y="76" width="230" height="490" rx="12" fill="#1d3557"/>
+  <text x="155" y="98" font-size="14" font-weight="bold" fill="#ffffff" text-anchor="middle">TTGO T-Display (ESP32)</text>
+
+  <!-- Display com a tela do jogo (retrato) -->
+  <rect x="75" y="110" width="120" height="213" rx="4" fill="#111111" stroke="#6c757d"/>
+  <text x="135" y="126" font-size="9" fill="#4cc9f0" text-anchor="middle">SEQUENCIA</text>
+  <rect x="85"  y="135" width="48" height="48" rx="5" fill="#2b9348"/>
+  <rect x="139" y="135" width="48" height="48" rx="5" fill="#d62828"/>
+  <rect x="85"  y="189" width="48" height="48" rx="5" fill="#f4c20d"/>
+  <rect x="139" y="189" width="48" height="48" rx="5" fill="#1d4ed8"/>
+  <text x="109" y="163" font-size="10" fill="#ffffff" text-anchor="middle">0</text>
+  <text x="163" y="163" font-size="10" fill="#ffffff" text-anchor="middle">1</text>
+  <text x="109" y="217" font-size="10" fill="#212529" text-anchor="middle">2</text>
+  <text x="163" y="217" font-size="10" fill="#ffffff" text-anchor="middle">3</text>
+  <text x="135" y="266" font-size="13" font-weight="bold" fill="#4cc9f0" text-anchor="middle">OBSERVE</text>
+  <text x="135" y="282" font-size="9" fill="#adb5bd" text-anchor="middle">Rodada 1 de 5</text>
+  <text x="135" y="312" font-size="9" fill="#ffffff" text-anchor="middle">SN: B4-92</text>
+  <text x="135" y="342" font-size="12" fill="#ffffff" text-anchor="middle">Display ST7789 135x240</text>
+  <text x="135" y="358" font-size="11" fill="#adb5bd" text-anchor="middle">integrado (jogo em retrato)</text>
+
+  <text x="258" y="388" font-size="11" fill="#adb5bd" text-anchor="end">pinos usados</text>
+  <g font-size="12" font-family="monospace" fill="#ffffff" text-anchor="end">
+    <text x="258" y="404">GPIO 2</text>
+    <text x="258" y="434">GPIO 32</text>
+    <text x="258" y="464">GPIO 15</text>
+    <text x="258" y="494">GPIO 33</text>
+    <text x="258" y="524">GND</text>
+  </g>
+  <g fill="#e9c46a" stroke="#6c584c" stroke-width="1">
+    <circle cx="270" cy="400" r="5"/>
+    <circle cx="270" cy="430" r="5"/>
+    <circle cx="270" cy="460" r="5"/>
+    <circle cx="270" cy="490" r="5"/>
+    <circle cx="270" cy="520" r="5"/>
+  </g>
+  <rect x="130" y="552" width="50" height="14" rx="3" fill="#adb5bd"/>
+  <text x="155" y="586" font-size="12" fill="#495057" text-anchor="middle">USB-C (alimentação 5 V)</text>
+
+  <!-- ================= Fios dos GPIOs até os botões ================= -->
+  <g fill="none" stroke-width="3" stroke-linejoin="round">
+    <polyline points="275,400 330,400 330,140 480,140" stroke="#2b9348"/>
+    <polyline points="275,430 350,430 350,240 480,240" stroke="#d62828"/>
+    <polyline points="275,460 370,460 370,340 480,340" stroke="#d4a017"/>
+    <polyline points="275,490 390,490 390,440 480,440" stroke="#1d4ed8"/>
+  </g>
+
+  <!-- ================= Botões (push-button, normalmente aberto) ================= -->
+  <text x="515" y="84" font-size="12" font-weight="bold" fill="#212529" text-anchor="middle">Botões</text>
+  <text x="515" y="99" font-size="11" fill="#6c757d" text-anchor="middle">(push-button NA)</text>
+  <g stroke="#212529" stroke-width="2" fill="#ffffff">
+    <!-- um símbolo por botão: dois terminais, contato móvel e haste -->
+    <g>
+      <circle cx="485" cy="140" r="4"/><circle cx="545" cy="140" r="4"/>
+      <line x1="482" y1="126" x2="548" y2="126"/><line x1="515" y1="126" x2="515" y2="114"/><line x1="503" y1="114" x2="527" y2="114"/>
+    </g>
+    <g>
+      <circle cx="485" cy="240" r="4"/><circle cx="545" cy="240" r="4"/>
+      <line x1="482" y1="226" x2="548" y2="226"/><line x1="515" y1="226" x2="515" y2="214"/><line x1="503" y1="214" x2="527" y2="214"/>
+    </g>
+    <g>
+      <circle cx="485" cy="340" r="4"/><circle cx="545" cy="340" r="4"/>
+      <line x1="482" y1="326" x2="548" y2="326"/><line x1="515" y1="326" x2="515" y2="314"/><line x1="503" y1="314" x2="527" y2="314"/>
+    </g>
+    <g>
+      <circle cx="485" cy="440" r="4"/><circle cx="545" cy="440" r="4"/>
+      <line x1="482" y1="426" x2="548" y2="426"/><line x1="515" y1="426" x2="515" y2="414"/><line x1="503" y1="414" x2="527" y2="414"/>
+    </g>
+  </g>
+
+  <!-- ================= GND comum ================= -->
+  <g fill="none" stroke="#343a40" stroke-width="3" stroke-linejoin="round">
+    <line x1="549" y1="140" x2="600" y2="140"/>
+    <line x1="549" y1="240" x2="600" y2="240"/>
+    <line x1="549" y1="340" x2="600" y2="340"/>
+    <line x1="549" y1="440" x2="600" y2="440"/>
+    <polyline points="600,140 600,545 300,545 300,520 275,520"/>
+  </g>
+  <g fill="#343a40">
+    <circle cx="600" cy="240" r="4"/>
+    <circle cx="600" cy="340" r="4"/>
+    <circle cx="600" cy="440" r="4"/>
+  </g>
+  <text x="450" y="538" font-size="12" fill="#343a40" text-anchor="middle">GND comum</text>
+
+  <!-- ================= Legenda de cada botão ================= -->
+  <g font-size="13">
+    <rect x="615" y="130" width="16" height="16" rx="3" fill="#2b9348"/>
+    <text x="640" y="138" font-weight="bold" fill="#212529">CIMA-ESQ (verde)</text>
+    <text x="640" y="155" font-size="11" fill="#6c757d">GPIO 2 · quadrado 0</text>
+
+    <rect x="615" y="230" width="16" height="16" rx="3" fill="#d62828"/>
+    <text x="640" y="238" font-weight="bold" fill="#212529">CIMA-DIR (vermelho)</text>
+    <text x="640" y="255" font-size="11" fill="#6c757d">GPIO 32 · quadrado 1</text>
+
+    <rect x="615" y="330" width="16" height="16" rx="3" fill="#f4c20d"/>
+    <text x="640" y="338" font-weight="bold" fill="#212529">BAIXO-ESQ (amarelo)</text>
+    <text x="640" y="355" font-size="11" fill="#6c757d">GPIO 15 · quadrado 2</text>
+
+    <rect x="615" y="430" width="16" height="16" rx="3" fill="#1d4ed8"/>
+    <text x="640" y="438" font-weight="bold" fill="#212529">BAIXO-DIR (azul)</text>
+    <text x="640" y="455" font-size="11" fill="#6c757d">GPIO 33 · quadrado 3</text>
+  </g>
+
+  <!-- ================= Observações ================= -->
+  <g font-size="12" fill="#495057">
+    <text x="40" y="616">• Sem resistor externo: o código liga o pull-up interno (INPUT_PULLUP) e filtra o repique (debounce de 30 ms).</text>
+    <text x="40" y="636">• Monte os botões na mesma disposição 2x2 da tela: o jogador aperta pela posição do quadrado.</text>
+    <text x="40" y="656">• Não use GPIO 34 a 39 (sem pull-up), GPIO 12 nem os do display (4, 5, 16, 18, 19, 23).</text>
+  </g>
+</svg>
